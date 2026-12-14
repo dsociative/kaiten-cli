@@ -171,6 +171,9 @@ Authentication is shared with the CLI: run `kaiten auth login` once, or export
 installation) in the client configuration. Logs go to stderr
 only — stdout carries the MCP protocol.
 
+Each incoming JSON-RPC line is limited to 16 MiB, including the newline.
+`attach_file` takes a local path, so file contents don't count toward this limit.
+
 ## API coverage
 
 What this project covers of the [Kaiten API](https://developers.kaiten.ru/),

@@ -6,8 +6,9 @@ use std::sync::Arc;
 use kaiten_client::{CardFilter, CreateCard, FileRef, KaitenClient, KaitenError, UpdateCard};
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::{CallToolResult, ContentBlock, ServerCapabilities, ServerInfo};
-use rmcp::{ErrorData as McpError, ServerHandler, tool, tool_handler, tool_router};
+use rmcp::model::{CallToolResult, ContentBlock, ServerCapabilities, ServerConfig};
+use rmcp::{ErrorData as McpError, ServerHandler};
+use rmcp_macros::{tool, tool_handler, tool_router};
 
 use crate::download;
 use crate::error::CliError;
@@ -1370,20 +1371,14 @@ impl KaitenMcp {
 // dead; route through the field explicitly so it's the single source of truth.
 #[tool_handler(router = self.tool_router.clone())]
 impl ServerHandler for KaitenMcp {
-    fn get_info(&self) -> ServerInfo {
-        // `ServerInfo` (= `InitializeResult`) is `#[non_exhaustive]`, so it can't be
-        // built with struct-literal `..Default::default()` update syntax from this
-        // crate; start from `Default::default()` and mutate fields instead.
-        let mut info = ServerInfo::default();
-        info.instructions = Some(
-            "Kaiten tracker tools: browse spaces, boards and cards, create and edit \
-             cards, manage members, comments, checklists and external links. Start with list_spaces \
-             to discover structure, or list_cards with mine=true to see the current \
-             user's cards."
-                .into(),
-        );
-        info.capabilities = ServerCapabilities::builder().enable_tools().build();
-        info
+    fn get_info(&self) -> ServerConfig {
+        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
+            .with_instructions(
+                "Kaiten tracker tools: browse spaces, boards and cards, create and edit \
+                 cards, manage members, comments, checklists and external links. Start with list_spaces \
+                 to discover structure, or list_cards with mine=true to see the current \
+                 user's cards.",
+            )
     }
 }
 
