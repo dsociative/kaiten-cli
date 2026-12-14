@@ -362,7 +362,7 @@ async fn mcp_stdio_tools_call_legacy_wire_contract() {
         .and(path("/users/current"))
         .and(header("Authorization", "Bearer test-token"))
         .respond_with(ResponseTemplate::new(200).set_body_raw(USER_CURRENT, "application/json"))
-        .expect(1)
+        .expect(2)
         .mount(&server)
         .await;
     Mock::given(method("GET"))
@@ -439,19 +439,21 @@ async fn mcp_stdio_tools_call_legacy_wire_contract() {
     );
     assert!(unknown.get("result").is_none(), "{unknown}");
 
-    // Success: bearer-authenticated GET, JSON text content, not an error.
-    let user = mcp.call_tool(5, "current_user", &serde_json::json!({}));
-    assert!(user.get("error").is_none(), "{user}");
-    assert_ne!(user["result"]["isError"], serde_json::json!(true), "{user}");
-    assert_eq!(
-        user["result"]["content"][0]["type"],
-        serde_json::json!("text"),
-        "{user}"
-    );
-    let projected: serde_json::Value =
-        serde_json::from_str(tool_text(&user)).expect("current_user text must be JSON");
-    assert_eq!(projected["id"], serde_json::json!(1_068_514), "{projected}");
-    assert_legacy_shape(&user["result"], "tools/call (success)");
+    // Both {} and null have been accepted for tools without arguments.
+    for (id, args) in [(5, serde_json::json!({})), (8, serde_json::Value::Null)] {
+        let user = mcp.call_tool(id, "current_user", &args);
+        assert!(user.get("error").is_none(), "{args}: {user}");
+        assert_ne!(user["result"]["isError"], serde_json::json!(true), "{user}");
+        assert_eq!(
+            user["result"]["content"][0]["type"],
+            serde_json::json!("text"),
+            "{user}"
+        );
+        let projected: serde_json::Value =
+            serde_json::from_str(tool_text(&user)).expect("current_user text must be JSON");
+        assert_eq!(projected["id"], serde_json::json!(1_068_514), "{projected}");
+        assert_legacy_shape(&user["result"], "tools/call (success)");
+    }
 
     // API failure: a tool error carrying the HTTP status, not a protocol error.
     let missing = mcp.call_tool(6, "get_card", &serde_json::json!({ "card_id": 1 }));
@@ -462,7 +464,7 @@ async fn mcp_stdio_tools_call_legacy_wire_contract() {
         "{missing}"
     );
     assert!(tool_text(&missing).contains("404"), "{missing}");
-    assert_eq!(server.received_requests().await.unwrap().len(), 2);
+    assert_eq!(server.received_requests().await.unwrap().len(), 3);
 }
 
 /// Harness diagnostics: when the child dies (here: at startup, on an invalid
